@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>برنامج قاعدة البيانات</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
+body{margin:0;background:#eef1f6;color:#222}
+.hidden{display:none!important}
+#login{max-width:340px;margin:12vh auto;background:#fff;padding:28px;border-radius:12px;box-shadow:0 4px 18px #0002;text-align:center}
+#login h2{margin-top:0;color:#1f4e79}
+input,select,textarea{width:100%;padding:9px;border:1px solid #bbb;border-radius:6px;font-size:14px;margin-top:4px}
+label{font-size:13px;font-weight:bold;color:#333;display:block}
+button{background:#1f4e79;color:#fff;border:0;padding:9px 16px;border-radius:6px;cursor:pointer;font-size:14px;margin:2px}
+button:hover{opacity:.88}
+button.green{background:#2e7d32}button.red{background:#c62828}button.gray{background:#666}button.orange{background:#ef6c00}
+header{background:#1f4e79;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:19px}
+nav{background:#fff;padding:8px 20px;box-shadow:0 1px 4px #0002;display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:#e3eaf3;color:#1f4e79}nav button.active{background:#1f4e79;color:#fff}
+main{padding:18px;max-width:1100px;margin:auto}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #0001}
+.card h3{margin-top:0;color:#1f4e79;border-bottom:2px solid #e3eaf3;padding-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.doc{border:2px dashed #9db4cf;border-radius:8px;padding:10px;background:#f8fafd}
+.doc img{max-width:100%;max-height:130px;display:block;margin:6px auto;border-radius:4px}
+.doc .pdf{background:#fde8e8;color:#c62828;padding:14px;text-align:center;border-radius:6px;font-weight:bold;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #ccd;padding:7px;text-align:center}
+th{background:#1f4e79;color:#fff}tr:nth-child(even){background:#f4f7fb}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar input{max-width:300px}
+.badge{display:inline-block;background:#2e7d32;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px}
+.badge.no{background:#999}
+#modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9;padding:14px}
+#modal .box{background:#fff;border-radius:10px;max-width:900px;width:100%;max-height:92vh;overflow:auto;padding:18px}
+#modal img{max-width:100%;border-radius:6px}
+#modal embed{width:100%;height:60vh}
+.msg{padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13px}
+.msg.ok{background:#e0f2e1;color:#1b5e20}.msg.err{background:#fde8e8;color:#b71c1c}
+</style>
+</head>
+<body>
+
+<!-- شاشة الدخول -->
+<div id="login">
+  <h2>🔐 تسجيل الدخول</h2>
+  <label>اسم المستخدم<input id="lu" autocomplete="off"></label><br>
+  <label>كلمة المرور<input id="lp" type="password" onkeydown="if(event.key==='Enter')doLogin()"></label><br>
+  <button onclick="doLogin()" style="width:100%">دخول</button>
+  <div id="lmsg" class="msg err hidden"></div>
+  <p style="font-size:12px;color:#777">الدخول الأولي: admin / 1234 (يمكن تغييره من الإعدادات)</p>
+</div>
+
+<!-- التطبيق -->
+<div id="app" class="hidden">
+  <header>
+    <h1>🗂️ قاعدة بيانات الأشخاص والمستمسكات</h1>
+    <button class="red" onclick="logout()">تسجيل الخروج</button>
+  </header>
+  <nav>
+    <button id="t-add" onclick="show('add')">➕ إضافة / تعديل شخص</button>
+    <button id="t-list" onclick="show('list')">📋 السجلات</button>
+    <button id="t-export" onclick="show('export')">📤 التصدير والنسخ الاحتياطي</button>
+    <button id="t-set" onclick="show('set')">⚙️ الإعدادات</button>
+  </nav>
+  <main>
+    <!-- نموذج الإضافة -->
+    <section id="s-add">
+      <form id="form" onsubmit="saveRec(event)">
+        <div class="card">
+          <h3 id="formTitle">بيانات الشخص</h3>
+          <div class="grid">
+            <label>الاسم الأول<input id="n1" required></label>
+            <label>اسم الأب<input id="n2" required></label>
+            <label>اسم الجد<input id="n3" required></label>
+            <label>اسم الجد الأعلى (الرابع)<input id="n4" required></label>
+            <label>اللقب<input id="sur" required></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>اسم الأم الثلاثي</h3>
+          <div class="grid">
+            <label>اسم الأم<input id="m1" required></label>
+            <label>اسم أب الأم<input id="m2" required></label>
+            <label>اسم جد الأم<input id="m3" required></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>معلومات عامة</h3>
+          <div class="grid">
+            <label>المولد (تاريخ الميلاد)<input id="dob" type="date" required></label>
+            <label>رقم الهاتف<input id="phone" type="tel" required></label>
+            <label>مكان السكن<input id="home" required></label>
+            <label>مكان العمل<input id="work"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>المستمسكات (صورة أو PDF)</h3>
+          <div class="docs" id="docsBox"></div>
+        </div>
+        <button class="green" type="submit">💾 حفظ</button>
+        <button class="gray" type="button" onclick="resetForm()">🆕 تفريغ الحقول</button>
+        <div id="fmsg"></div>
+      </form>
+    </section>
+
+    <!-- السجلات -->
+    <section id="s-list" class="hidden">
+      <div class="card">
+        <div class="bar">
+          <input id="q" placeholder="🔍 بحث بالاسم أو الهاتف أو السكن..." oninput="renderList()">
+          <span id="count"></span>
+        </div>
+        <div style="overflow:auto"><table>
+          <thead><tr><th>#</th><th>الاسم الرباعي</th><th>اللقب</th><th>اسم الأم</th><th>المولد</th><th>الهاتف</th><th>السكن</th><th>العمل</th><th>المستمسكات</th><th>إجراءات</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- التصدير -->
+    <section id="s-export" class="hidden">
+      <div class="card">
+        <h3>تصدير البيانات بشكل مرتب</h3>
+        <p>يتم تصدير جميع السجلات الحالية (أو نتائج البحث الحالية إن وجدت).</p>
+        <button class="green" onclick="expExcel()">📊 تصدير Excel (.xls)</button>
+        <button onclick="expWord()">📝 تصدير Word (.doc) مع صور المستمسكات</button>
+        <button class="orange" onclick="expCSV()">📄 تصدير CSV</button>
+        <button class="gray" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+      </div>
+      <div class="card">
+        <h3>نسخة احتياطية كاملة (مع المستمسكات)</h3>
+        <button onclick="expJSON()">💾 حفظ نسخة احتياطية (.json)</button>
+        <label style="display:inline-block;margin-top:8px">استرجاع نسخة احتياطية:
+          <input type="file" accept=".json" onchange="impJSON(this)"></label>
+        <div id="emsg"></div>
+      </div>
+    </section>
+
+    <!-- الإعدادات -->
+    <section id="s-set" class="hidden">
+      <div class="card" style="max-width:420px">
+        <h3>تغيير اسم المستخدم وكلمة المرور</h3>
+        <label>كلمة المرور الحالية<input id="oldp" type="password"></label><br>
+        <label>اسم المستخدم الجديد<input id="newu"></label><br>
+        <label>كلمة المرور الجديدة<input id="newp" type="password"></label><br>
+        <button onclick="changeCred()">حفظ التغيير</button>
+        <div id="smsg"></div>
+      </div>
+      <div class="card" style="max-width:420px">
+        <h3>حذف جميع البيانات</h3>
+        <button class="red" onclick="wipeAll()">🗑️ حذف كل السجلات</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="hidden" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
+
+<script>
+/* ========== الإعدادات العامة ========== */
+const DOCS=[['idF','الوجه الأمامي للبطاقة الوطنية'],['idB','الوجه الخلفي للبطاقة الوطنية'],['resF','الوجه الأمامي لبطاقة السكن'],['resB','الوجه الخلفي لبطاقة السكن']];
+const MAXMB=8;
+let db, records=[], editId=null, curDocs={};
+
+/* ========== قاعدة البيانات (IndexedDB) ========== */
+function openDB(){return new Promise((res,rej)=>{
+  const r=indexedDB.open('PeopleDB',1);
+  r.onupgradeneeded=e=>e.target.result.createObjectStore('people',{keyPath:'id',autoIncrement:true});
+  r.onsuccess=e=>{db=e.target.result;res()};r.onerror=()=>rej(r.error);
+})}
+const store=m=>db.transaction('people',m).objectStore('people');
+const dbAll=()=>new Promise(r=>{const q=store('readonly').getAll();q.onsuccess=()=>r(q.result)});
+const dbPut=o=>new Promise(r=>{const q=store('readwrite').put(o);q.onsuccess=()=>r(q.result)});
+const dbDel=id=>new Promise(r=>{const q=store('readwrite').delete(id);q.onsuccess=()=>r()});
+const dbClear=()=>new Promise(r=>{const q=store('readwrite').clear();q.onsuccess=()=>r()});
+
+/* ========== الدخول ========== */
+function getCred(){try{const c=JSON.parse(localStorage.getItem('cred'));if(c)return c}catch(e){}return{u:'admin',p:'1234'}}
+function doLogin(){
+  const c=getCred(),u=lu.value.trim(),p=lp.value;
+  if(u===c.u&&p===c.p){sessionStorage.setItem('in','1');startApp()}
+  else{lmsg.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';lmsg.classList.remove('hidden')}
+}
+function logout(){sessionStorage.removeItem('in');location.reload()}
+async function startApp(){
+  login.classList.add('hidden');app.classList.remove('hidden');
+  await openDB();buildDocs();await load();show('add');
+}
+function changeCred(){
+  const c=getCred();
+  if(oldp.value!==c.p)return msg('smsg','كلمة المرور الحالية غير صحيحة',0);
+  if(!newu.value.trim()||newp.value.length<4)return msg('smsg','أدخل اسم مستخدم وكلمة مرور (4 أحرف على الأقل)',0);
+  localStorage.setItem('cred',JSON.stringify({u:newu.value.trim(),p:newp.value}));
+  oldp.value=newu.value=newp.value='';msg('smsg','تم حفظ بيانات الدخول الجديدة',1);
+}
+function msg(id,t,ok){const e=document.getElementById(id);e.innerHTML='<div class="msg '+(ok?'ok':'err')+'">'+t+'</div>';setTimeout(()=>e.innerHTML='',4000)}
+
+/* ========== التنقل ========== */
+function show(n){
+  ['add','list','export','set'].forEach(k=>{
+    document.getElementById('s-'+k).classList.toggle('hidden',k!==n);
+    document.getElementById('t-'+k).classList.toggle('active',k===n);
+  });
+  if(n==='list')renderList();
+}
+
+/* ========== المستمسكات ========== */
+function buildDocs(){
+  docsBox.innerHTML=DOCS.map(([k,t])=>`<div class="doc"><label>${t}</label>
+  <input type="file" accept="image/*,application/pdf" onchange="pickDoc('${k}',this)">
+  <div id="pv-${k}"></div></div>`).join('');
+}
+function pickDoc(k,inp){
+  const f=inp.files[0];if(!f)return;
+  if(f.size>MAXMB*1048576){alert('حجم الملف أكبر من '+MAXMB+' ميغابايت');inp.value='';return}
+  const r=new FileReader();
+  r.onload=()=>{curDocs[k]={name:f.name,type:f.type,data:r.result};preview(k)};
+  r.readAsDataURL(f);
+}
+function preview(k){
+  const d=curDocs[k],el=document.getElementById('pv-'+k);
+  if(!d){el.innerHTML='';return}
+  const isPdf=d.type==='application/pdf'||/\.pdf$/i.test(d.name);
+  el.innerHTML=(isPdf?'<div class="pdf">📄 PDF</div>':`<img src="${d.data}">`)+
+   `<small>${esc(d.name)}</small><br><button class="gray" type="button" onclick="viewData('${k}')">عرض</button><button class="red" type="button" onclick="rmDoc('${k}')">حذف</button>`;
+}
+function rmDoc(k){delete curDocs[k];preview(k)}
+function viewData(k){openDoc(curDocs[k])}
+function openDoc(d){
+  const isPdf=d.type==='application/pdf'||/\.pdf$/i.test(d.name);
+  mbox.innerHTML=`<div style="text-align:left"><button class="red" onclick="closeModal()">✖ إغلاق</button></div>`+
+   (isPdf?`<embed src="${d.data}" type="application/pdf">`:`<img src="${d.data}">`)+
+   `<p><a href="${d.data}" download="${esc(d.name)}">⬇️ تنزيل الملف</a></p>`;
+  modal.classList.remove('hidden');
+}
+function closeModal(){modal.classList.add('hidden');mbox.innerHTML=''}
+
+/* ========== الحفظ والتحرير ========== */
+const F=['n1','n2','n3','n4','sur','m1','m2','m3','dob','phone','home','work'];
+async function saveRec(e){
+  e.preventDefault();
+  const o={};F.forEach(f=>o[f]=document.getElementById(f).value.trim());
+  o.docs=curDocs;
+  if(editId)o.id=editId;
+  await dbPut(o);
+  msg('fmsg',editId?'تم تعديل السجل بنجاح ✔':'تم حفظ السجل بنجاح ✔',1);
+  resetForm();await load();
+}
+function resetForm(){
+  form.reset();curDocs={};editId=null;formTitle.textContent='بيانات الشخص';
+  DOCS.forEach(([k])=>preview(k));
+}
+function editRec(id){
+  const r=records.find(x=>x.id===id);if(!r)return;
+  editId=id;F.forEach(f=>document.getElementById(f).value=r[f]||'');
+  curDocs=JSON.parse(JSON.stringify(r.docs||{}));
+  DOCS.forEach(([k])=>preview(k));
+  formTitle.textContent='تعديل سجل رقم '+id;show('add');window.scrollTo(0,0);
+}
+async function delRec(id){
+  if(!confirm('هل تريد حذف هذا السجل نهائياً؟'))return;
+  await dbDel(id);await load();renderList();
+}
+async function load(){records=await dbAll()}
+
+/* ========== عرض السجلات ========== */
+const fullName=r=>[r.n1,r.n2,r.n3,r.n4].join(' ');
+const motherName=r=>[r.m1,r.m2,r.m3].join(' ');
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function filtered(){
+  const q=(document.getElementById('q').value||'').trim();
+  if(!q)return records;
+  return records.filter(r=>[fullName(r),r.sur,motherName(r),r.phone,r.home,r.work].join(' ').includes(q));
+}
+function renderList(){
+  const list=filtered();count.textContent='العدد: '+list.length;
+  tb.innerHTML=list.map(r=>{
+    const n=DOCS.filter(([k])=>r.docs&&r.docs[k]).length;
+    return `<tr><td>${r.id}</td><td>${esc(fullName(r))}</td><td>${esc(r.sur)}</td><td>${esc(motherName(r))}</td>
+    <td>${esc(r.dob)}</td><td>${esc(r.phone)}</td><td>${esc(r.home)}</td><td>${esc(r.work)}</td>
+    <td><span class="badge ${n?'':'no'}">${n}/4</span></td>
+    <td><button onclick="viewRec(${r.id})">عرض</button><button class="orange" onclick="editRec(${r.id})">تعديل</button><button class="red" onclick="delRec(${r.id})">حذف</button></td></tr>`}).join('')
+    ||'<tr><td colspan="10">لا توجد سجلات</td></tr>';
+}
+function viewRec(id){
+  const r=records.find(x=>x.id===id);
+  let h=`<div style="text-align:left"><button class="red" onclick="closeModal()">✖ إغلاق</button></div><h3>${esc(fullName(r))} ${esc(r.sur)}</h3>
+  <table><tr><th>اسم الأم</th><td>${esc(motherName(r))}</td><th>المولد</th><td>${esc(r.dob)}</td></tr>
+  <tr><th>الهاتف</th><td>${esc(r.phone)}</td><th>السكن</th><td>${esc(r.home)}</td></tr>
+  <tr><th>العمل</th><td colspan="3">${esc(r.work)}</td></tr></table><h4>المستمسكات</h4><div class="docs">`;
+  DOCS.forEach(([k,t])=>{
+    const d=r.docs&&r.docs[k];
+    h+=`<div class="doc"><b>${t}</b>`;
+    if(d){const p=d.type==='application/pdf'||/\.pdf$/i.test(d.name);
+      h+=(p?'<div class="pdf">📄 PDF</div>':`<img src="${d.data}">`)+`<button class="gray" onclick='openDoc(records.find(x=>x.id==${id}).docs.${k})'>تكبير / تنزيل</button>`}
+    else h+='<p style="color:#999">غير مرفق</p>';
+    h+='</div>';
+  });
+  mbox.innerHTML=h+'</div>';modal.classList.remove('hidden');
+}
+
+/* ========== التصدير ========== */
+function dl(content,name,type){
+  const b=new Blob([content],{type});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+const today=()=>new Date().toISOString().slice(0,10);
+function docState(r,k){const d=r.docs&&r.docs[k];return d?'مرفق ('+d.name+')':'غير مرفق'}
+const HEAD=['ت','الاسم الرباعي','اللقب','اسم الأم الثلاثي','المولد','رقم الهاتف','مكان السكن','مكان العمل',...DOCS.map(d=>d[1])];
+function rowArr(r,i){return [i+1,fullName(r),r.sur,motherName(r),r.dob,r.phone,r.home,r.work,...DOCS.map(([k])=>docState(r,k))]}
+
+function expExcel(){
+  const list=filtered();if(!list.length)return msg('emsg','لا توجد بيانات للتصدير',0);
+  let h=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="UTF-8">
+  <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>السجلات</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]>
+  <style>table{border-collapse:collapse}th{background:#1f4e79;color:#fff;font-weight:bold}td,th{border:1px solid #000;padding:4px;text-align:center;mso-number-format:"\\@"}</style></head><body><table>
+  <tr>${HEAD.map(x=>'<th>'+x+'</th>').join('')}</tr>`;
+  list.forEach((r,i)=>h+='<tr>'+rowArr(r,i).map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>');
+  dl('\ufeff'+h+'</table></body></html>','سجلات_'+today()+'.xls','application/vnd.ms-excel');
+}
+function expCSV(){
+  const list=filtered();if(!list.length)return msg('emsg','لا توجد بيانات للتصدير',0);
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=[HEAD.map(q).join(',')].concat(list.map((r,i)=>rowArr(r,i).map(q).join(',')));
+  dl('\ufeff'+lines.join('\r\n'),'سجلات_'+today()+'.csv','text/csv');
+}
+function b64utf8(s){const b=unescape(encodeURIComponent(s));return btoa(b).replace(/.{1,76}/g,'$&\r\n')}
+function expWord(){
+  const list=filtered();if(!list.length)return msg('emsg','لا توجد بيانات للتصدير',0);
+  const imgs=[];let n=0;
+  let h=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="UTF-8">
+  <style>body{font-family:Arial;direction:rtl}h2{color:#1f4e79}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:5px;text-align:right}th{background:#d9e2f3;width:22%}</style></head><body>
+  <h1 style="text-align:center">سجلات الأشخاص</h1><p style="text-align:center">تاريخ التصدير: ${today()}</p>`;
+  list.forEach((r,i)=>{
+    h+=`<h2>${i+1}. ${esc(fullName(r))} ${esc(r.sur)}</h2><table>
+    <tr><th>الاسم الرباعي</th><td>${esc(fullName(r))}</td><th>اللقب</th><td>${esc(r.sur)}</td></tr>
+    <tr><th>اسم الأم الثلاثي</th><td>${esc(motherName(r))}</td><th>المولد</th><td>${esc(r.dob)}</td></tr>
+    <tr><th>رقم الهاتف</th><td>${esc(r.phone)}</td><th>مكان السكن</th><td>${esc(r.home)}</td></tr>
+    <tr><th>مكان العمل</th><td colspan="3">${esc(r.work)}</td></tr></table><p><b>المستمسكات:</b></p>`;
+    DOCS.forEach(([k,t])=>{
+      const d=r.docs&&r.docs[k];if(!d)return h+=`<p>${t}: غير مرفق</p>`;
+      const pdf=d.type==='application/pdf'||/\.pdf$/i.test(d.name);
+      if(pdf)return h+=`<p>${t}: ملف PDF مرفق (${esc(d.name)}) — متوفر في النسخة الاحتياطية</p>`;
+      n++;const ext=(d.type.split('/')[1]||'jpeg').replace('jpg','jpeg');
+      imgs.push({loc:'img'+n+'.'+ext,type:d.type||'image/jpeg',b64:d.data.split(',')[1]});
+      h+=`<p>${t}:<br><img src="img${n}.${ext}" style="max-width:420px;max-height:300px"></p>`;
+    });
+    h+='<br clear="all" style="page-break-before:always">';
+  });
+  h+='</body></html>';
+  const B='----=_Part_'+Date.now();
+  let m='MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="'+B+'"; type="text/html"\r\n\r\n';
+  m+='--'+B+'\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///doc.htm\r\n\r\n'+b64utf8(h)+'\r\n';
+  imgs.forEach(i=>{m+='--'+B+'\r\nContent-Type: '+i.type+'\r\nContent-Transfer-Encoding: base64\r\nContent-Location: '+i.loc+'\r\n\r\n'+i.b64.replace(/.{1,76}/g,'$&\r\n')+'\r\n'});
+  m+='--'+B+'--';
+  dl(m,'سجلات_'+today()+'.doc','application/msword');
+}
+function expJSON(){dl(JSON.stringify({v:1,records}),'نسخة_احتياطية_'+today()+'.json','application/json')}
+function impJSON(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async()=>{
+    try{
+      const j=JSON.parse(r.result);if(!Array.isArray(j.records))throw 0;
+      if(!confirm('سيتم إضافة '+j.records.length+' سجل. هل تريد المتابعة؟'))return;
+      for(const o of j.records){delete o.id;await dbPut(o)}
+      await load();msg('emsg','تم استرجاع النسخة الاحتياطية ✔',1);
+    }catch(e){msg('emsg','ملف غير صالح',0)}
+    inp.value='';
+  };
+  r.readAsText(f);
+}
+async function wipeAll(){
+  if(!confirm('سيتم حذف جميع السجلات نهائياً! هل أنت متأكد؟'))return;
+  if(!confirm('تأكيد أخير: لا يمكن التراجع.'))return;
+  await dbClear();await load();msg('smsg','تم حذف جميع السجلات',1);
+}
+
+if(sessionStorage.getItem('in')==='1')startApp();
+</script>
+</body>
+</html>
